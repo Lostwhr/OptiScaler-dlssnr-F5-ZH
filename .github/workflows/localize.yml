@@ -28,7 +28,7 @@ jobs:
 
       - name: Apply Chinese localization
         shell: bash
-        run: python scripts/run_localize.py .
+        run: python scripts/run_localize.py/run_localize.py .
 
       - name: Download upstream release package for F5Low
         shell: bash
