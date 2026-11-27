@@ -1,0 +1,33 @@
+name: Publish ZH artifact
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: OptiScaler-ZH-v0.1.39
+          path: artifact
+          run-id: 45972022126
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          FILE=$(find artifact -type f -name '*.7z' | head -1)
+          echo "uploading $FILE"
+          gh release create v0.1.39-zh "$FILE" \
+            --repo "${{ github.repository }}" \
+            --title "v0.1.39 简体中文版" \
+            --notes "上游 v0.1.39 的简体中文汉化版" \
+            --prerelease
