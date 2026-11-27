@@ -1,8 +1,12 @@
 import json
 import os
-from apply_patch import main
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+from apply_patch import main
+
 DICT = os.path.join(ROOT, "dict")
 extra = os.path.join(DICT, "strings_v0139.json", "strings_v0139.json")
 if os.path.exists(extra):
