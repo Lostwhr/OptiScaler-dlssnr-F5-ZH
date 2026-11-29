@@ -1,4 +1,4 @@
-name: Build ZH v0.1.39
+name: Build ZH v0.1.40
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 env:
   UPSTREAM_REPO: https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass.git
-  UPSTREAM_SHA: 956bb7198e819da857710f7f9ace223790a7ba55
+  UPSTREAM_SHA: 257f2030e8e35b20790686aca1d8a1f0e2149694
   PYTHONUTF8: '1'
   PYTHONIOENCODING: utf-8
 
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync upstream v0.1.39 with submodules
+      - name: Sync upstream v0.1.40 with submodules
         shell: bash
         env:
           SYNC_SUBMODULES: '1'
@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p "$RUNNER_TEMP/upstream-pkg"
-          gh release download v0.1.39 --repo janblade/OptiScaler-F5-DLSSNR-Multipass --pattern "*.zip" --dir "$RUNNER_TEMP/upstream-pkg" --clobber
+          gh release download v0.1.40 --repo janblade/OptiScaler-F5-DLSSNR-Multipass --pattern "*.zip" --dir "$RUNNER_TEMP/upstream-pkg" --clobber
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -53,12 +53,12 @@ jobs:
         shell: pwsh
         run: |
           Push-Location "$env:GITHUB_WORKSPACE/dist/ZH"
-          7z a -t7z -mx=9 "$env:GITHUB_WORKSPACE/dist/OptiScaler-ZH-v0.1.39.7z" "*"
+          7z a -t7z -mx=9 "$env:GITHUB_WORKSPACE/dist/OptiScaler-ZH-v0.1.40.7z" "*"
           Pop-Location
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OptiScaler-ZH-v0.1.39
+          name: OptiScaler-ZH-v0.1.40
           path: dist/*.7z
           retention-days: 30
