@@ -62,3 +62,14 @@ jobs:
           name: OptiScaler-ZH-v0.1.40
           path: dist/*.7z
           retention-days: 30
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v0.1.40-zh dist/OptiScaler-ZH-v0.1.40.7z \
+            --repo "${{ github.repository }}" \
+            --title "v0.1.40 简体中文版" \
+            --notes "上游 v0.1.40 的简体中文汉化版" \
+            --prerelease || true
