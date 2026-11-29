@@ -11,8 +11,7 @@ from apply_patch import main
 DICT = os.path.join(ROOT, "dict")
 path = os.path.join(DICT, "strings.json")
 
-# 1) Pull the latest dictionary from the upstream localization project,
-#    so this fork always builds with the newest translations.
+# 1) Pull the latest dictionary from the upstream localization project.
 url = "https://raw.githubusercontent.com/Owiilnice/OptiScaler-dlssnr-F5-ZH/main/dict/strings.json"
 try:
     with urllib.request.urlopen(url, timeout=60) as r:
@@ -28,8 +27,9 @@ base = {}
 with open(path, encoding="utf-8") as f:
     base = json.load(f)
 for name in sorted(os.listdir(DICT)):
-    if name.startswith("strings_v") and name.endswith(".json"):
-        with open(os.path.join(DICT, name), encoding="utf-8") as f:
+    fp = os.path.join(DICT, name)
+    if name.startswith("strings_v") and name.endswith(".json") and os.path.isfile(fp):
+        with open(fp, encoding="utf-8") as f:
             base.update(json.load(f))
         print("merged", name)
 with open(path, "w", encoding="utf-8", newline="\n") as f:
