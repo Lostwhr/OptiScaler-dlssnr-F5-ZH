@@ -1,0 +1,254 @@
+name: ZH 0.1.41 rebuild with F5Low
+
+# 作用：把 v0.1.41 汉化包重出一遍，这一次带上 F5Low 帧生成器的 5 个文件。
+#
+# 为什么单独开一条，而不是改 localize.yml：
+#   改既有文件要整文件替换（网页编辑器做不了），新建文件可以。
+#
+# 为什么是「恢复原始脚本 + 显式传 -F5LowSourceZip」，而不是去修 overlay 里的 wrapper：
+#   overlay/scripts/build.ps1（v1）用 `& git show` 读原始脚本，走了控制台编码，
+#   中文注释被解坏、换行被吃掉，param() 直接语法错误（run #16 的
+#   `[string]$MsbuildPath = ""  The assignment expression is not valid`）。
+#   apply_patch 会把它覆盖到 scripts/build.ps1 上，所以这里在应用汉化之后
+#   先把它从 git 里恢复回去 —— run #15 就是拿这份原始脚本成功出包的（78.3 MB），
+#   风险最低。补 F5Low 只需要把参数传对、把包内条目名的反斜杠归一化。
+#
+# 为什么不直接传原始的上游包：上游 nightly 包的条目名是
+#   OptiScaler\plugins\f5low.dll（反斜杠），而 build.ps1 用
+#   ZipFile.GetEntry('OptiScaler/plugins/f5low.dll') 按字节全等查，
+#   必然返回 null 然后 throw（run #14）。所以这里把那 5 个条目单独抽出来、
+#   以正斜杠名字重打一个小包给它 —— 只有 5 个文件，几 MB，也顺带
+#   在缺件时能立刻明确报错，而不是出一个「静默缺功能」的包。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zh-0141-f5low.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPO: https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass.git
+  UPSTREAM_SHA: a59f9840fa29495cc9661b78910eeca8196f6160
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync upstream 0.1.41 with submodules
+        shell: bash
+        env:
+          SYNC_SUBMODULES: '1'
+        run: bash scripts/sync_upstream.sh "$UPSTREAM_REPO" main "$UPSTREAM_SHA"
+
+      - name: Normalize 0.1.41 supplement dictionary
+        shell: bash
+        run: |
+          wc -c dict/strings_v0141.json
+          python -c "import pathlib; p = pathlib.Path('dict/strings_v0141.json'); s = p.read_text(encoding='utf-8'); p.write_text(s.replace('@@NL@@', chr(92) + 'n'), encoding='utf-8'); print('normalized', len(s))"
+
+      - name: Apply Chinese localization
+        shell: bash
+        run: python scripts/run_localize.py/run_localize.py .
+      - name: Restore pristine build.ps1 from git
+        shell: bash
+        run: |
+          set -e
+          # overlay/scripts/build.ps1 会被 apply_patch 覆盖到 scripts/build.ps1 上。
+          # 那份 wrapper（v1）读 git 时走控制台编码，中文被解坏，param() 直接语法错。
+          # 从 HEAD 取回仓库里原始的那份（11899 字节），run #15 就是用它成功的。
+          git show HEAD:scripts/build.ps1 > scripts/build.ps1
+          SIZE=$(wc -c < scripts/build.ps1)
+          echo "scripts/build.ps1 = $SIZE 字节"
+          if [ "$SIZE" -lt 10000 ]; then
+            echo "::error::恢复出来的 build.ps1 只有 $SIZE 字节，不是原始脚本"
+            exit 1
+          fi
+          if ! grep -q '汉化版构建脚本' scripts/build.ps1; then
+            echo "::error::scripts/build.ps1 不是预期的原始构建脚本"
+            exit 1
+          fi
+          if grep -q 'StandardOutputEncoding' scripts/build.ps1; then
+            echo "::error::scripts/build.ps1 仍然是 overlay 里的 wrapper"
+            exit 1
+          fi
+          head -n 1 scripts/build.ps1
+
+      - name: Download upstream F5Low package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/upstream-pkg"
+          set +e
+          gh release download nightly --repo janblade/OptiScaler-F5-DLSSNR-Multipass \
+            --pattern "*.zip" --dir "$RUNNER_TEMP/upstream-pkg" --clobber
+          echo "gh exit=$?"
+          set -e
+          ls -la "$RUNNER_TEMP/upstream-pkg" || true
+          CNT=$(find "$RUNNER_TEMP/upstream-pkg" -name '*.zip' | wc -l)
+          echo "下到 $CNT 个 zip"
+          if [ "$CNT" -eq 0 ]; then
+            echo "::error::没下到上游 nightly 包，F5Low 补不进来"
+            exit 1
+          fi
+
+      - name: Normalize F5Low zip to forward-slash entries
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $need = @(
+            'OptiScaler/plugins/f5low.dll',
+            'OptiScaler/libxess_fg.dll',
+            'Licenses/f5low_LICENSE.txt',
+            'Licenses/f5low_README-KIT.txt',
+            'Licenses/f5low_zstd_LICENSE.txt'
+          )
+          $zip = Get-ChildItem "$env:RUNNER_TEMP/upstream-pkg/*.zip" |
+                 Sort-Object Length -Descending | Select-Object -First 1
+          Write-Host ("上游包: {0} ({1:N1} MB)" -f $zip.Name, ($zip.Length / 1MB))
+          $out = Join-Path $env:RUNNER_TEMP 'f5low-slash.zip'
+          if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
+          $found = @()
+          $src = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            $dst = [IO.Compression.ZipFile]::Open($out, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+              foreach ($e in $src.Entries) {
+                $n = $e.FullName.Replace('\', '/')
+                if ($need -notcontains $n) { continue }
+                $de = $dst.CreateEntry($n, [IO.Compression.CompressionLevel]::Optimal)
+                $si = $e.Open(); $di = $de.Open()
+                try { $si.CopyTo($di) } finally { $di.Dispose(); $si.Dispose() }
+                $found += $n
+                Write-Host ("  {0} ({1:N0} 字节)" -f $n, $e.Length)
+              }
+            } finally { $dst.Dispose() }
+          } finally { $src.Dispose() }
+          $miss = @($need | Where-Object { $found -notcontains $_ })
+          if ($miss.Count -gt 0) {
+            $miss | ForEach-Object { Write-Host "::error::上游包里缺 $_" }
+            exit 1
+          }
+          Write-Host ("归一化包: {0} ({1:N0} 字节)" -f $out, (Get-Item $out).Length)
+          "F5LOW_ZIP=$out" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build x64 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ok = $true
+          try {
+            & scripts/build.ps1 -SourceDir "$env:GITHUB_WORKSPACE" -OutDir "$env:GITHUB_WORKSPACE/dist/ZH" -AcceptNvidiaLicenses -F5LowSourceZip "$env:F5LOW_ZIP" 2>&1 | Tee-Object -FilePath build.log
+          } catch {
+            $ok = $false
+            ($_.Exception.Message) | Tee-Object -FilePath build.log -Append
+          }
+          if (-not $ok) {
+            Get-Content build.log | Select-String -Pattern 'error' | Select-Object -First 15 | ForEach-Object { Write-Host ("::error::" + $_.Line.Trim()) }
+            gh release view ci-logs --repo "$env:GITHUB_REPOSITORY" 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              gh release create ci-logs --repo "$env:GITHUB_REPOSITORY" --title "CI build logs" --notes "Public build logs for diagnosing failed Windows builds."
+            }
+            Rename-Item build.log "build-$env:GITHUB_RUN_NUMBER.log" -Force
+            gh release upload ci-logs "build-$env:GITHUB_RUN_NUMBER.log" --repo "$env:GITHUB_REPOSITORY" --clobber
+            exit 1
+          }
+
+      - name: Compress 7z
+        if: success()
+        shell: pwsh
+        run: |
+          Push-Location "$env:GITHUB_WORKSPACE/dist/ZH"
+          7z a -t7z -mx=9 "$env:GITHUB_WORKSPACE/dist/OptiScaler-ZH-v0.1.41.7z" "*"
+          Pop-Location
+
+      - name: Publish release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release delete v0.1.41-zh --repo "${{ github.repository }}" --yes || true
+          gh release create v0.1.41-zh dist/OptiScaler-ZH-v0.1.41.7z --repo "${{ github.repository }}" \
+            --title "v0.1.41 简体中文版" \
+            --notes "上游 0.1.41（nightly a59f984）的简体中文汉化版。本版补齐 F5Low 帧生成器：OptiScaler\\plugins\\f5low.dll、libxess_fg.dll 1.3.4.95 与三份许可文件。"
+          gh release edit v0.1.39-zh --repo "${{ github.repository }}" --prerelease=false
+          gh release edit v0.1.40-zh --repo "${{ github.repository }}" --prerelease=false
+      - name: Upload build summary
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          $f = Join-Path $env:GITHUB_WORKSPACE "summary-$env:GITHUB_RUN_NUMBER.txt"
+          $sb = New-Object Text.StringBuilder
+          [void]$sb.AppendLine("run=$env:GITHUB_RUN_NUMBER")
+          [void]$sb.AppendLine("status=$env:JOB_STATUS")
+          $rels = @(
+            'dist/ZH/OptiScaler/plugins/f5low.dll',
+            'dist/ZH/OptiScaler/libxess_fg.dll',
+            'dist/ZH/Licenses/f5low_LICENSE.txt',
+            'dist/ZH/Licenses/f5low_README-KIT.txt',
+            'dist/ZH/Licenses/f5low_zstd_LICENSE.txt',
+            'dist/ZH/OptiScaler.dll',
+            'dist/ZH/font/wqy-microhei.ttc'
+          )
+          foreach ($rel in $rels) {
+            $p = Join-Path $env:GITHUB_WORKSPACE $rel
+            if (Test-Path -LiteralPath $p) {
+              [void]$sb.AppendLine(("OK   {0}  {1:N0}" -f $rel, (Get-Item $p).Length))
+            } else {
+              [void]$sb.AppendLine("MISS $rel")
+            }
+          }
+          $x = Join-Path $env:GITHUB_WORKSPACE 'dist/ZH/OptiScaler/libxess_fg.dll'
+          if (Test-Path -LiteralPath $x) {
+            [void]$sb.AppendLine("libxess_fg_version=" + (Get-Item $x).VersionInfo.FileVersion)
+          }
+          $z = Get-ChildItem "$env:GITHUB_WORKSPACE/dist/*.7z" -ErrorAction SilentlyContinue
+          if ($z) { [void]$sb.AppendLine(("7z={0} {1:N1}MB" -f $z.Name, ($z.Length / 1MB))) }
+          [IO.File]::WriteAllText($f, $sb.ToString(), (New-Object Text.UTF8Encoding $false))
+          Get-Content $f
+          gh release view ci-logs --repo "$env:GITHUB_REPOSITORY" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create ci-logs --repo "$env:GITHUB_REPOSITORY" --title "CI build logs" --notes "Public build logs for diagnosing failed Windows builds."
+          }
+          gh release upload ci-logs "$f" --repo "$env:GITHUB_REPOSITORY" --clobber
+
+      # 最后再修仓库本身：把 v2 wrapper 顶到 overlay/scripts/build.ps1。
+      # 放在最后是有意的 —— GITHUB_TOKEN 的 push 不会触发新 workflow，
+      # 所以这条提交不会再把 localize.yml 拉起来跟本次发版抢 v0.1.41-zh 这个 tag。
+      - name: Promote overlay build.ps1 (v2)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          if [ ! -f overlay/scripts/build_next.ps1 ]; then
+            echo "没有 overlay/scripts/build_next.ps1，跳过 promote"
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git show HEAD:overlay/scripts/build_next.ps1 > overlay/scripts/build.ps1
+          git rm -q -f overlay/scripts/build_next.ps1
+          git add -A overlay/scripts
+          if git diff --cached --quiet; then
+            echo "overlay 脚本无变更"
+            exit 0
+          fi
+          git commit -m "overlay: build.ps1 v2（显式 UTF-8 读取原始脚本 + 自动探测上游 F5Low 包）"
+          git push || echo "::warning::promote 推送失败（远端可能有并发写），不影响本次发版"
+          echo "promote 完成"
