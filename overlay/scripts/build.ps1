@@ -10,6 +10,7 @@
 # 做法：
 #   从 git 取出未改动的 scripts/build.ps1，打两处补丁写到临时文件再执行。
 #   这样本仓库不用再维护第二份完整的构建脚本，补丁锚点失效时会明确报错而不是静默降级。
+
 param(
     [Parameter(Mandatory = $true)][string]$SourceDir,
     [Parameter(Mandatory = $true)][string]$OutDir,
@@ -21,18 +22,31 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+# 取原版必须显式指定解码。
+#   直接写 `& git ... show ...` 的话，PowerShell 按 [Console]::OutputEncoding 解原生输出，
+#   CI 上这套解码不保证是 UTF-8 —— 中文注释被按 ANSI 解出来会吃掉行尾换行，
+#   打补丁后 param() 块整个散架（v0.1.41 Run #16 就是这么挂的：
+#   "The assignment expression is not valid" at [string]$MsbuildPath = ""）。
+#   用 .NET Process 并显式给 StandardOutputEncoding，解出来的文本才和 git 里的字节一一对应。
+$psi = New-Object Diagnostics.ProcessStartInfo
+$psi.FileName = 'git'
+$psi.Arguments = '-C "' + $root + '" show HEAD:scripts/build.ps1'
+$psi.UseShellExecute = $false
+$psi.RedirectStandardOutput = $true
+$psi.RedirectStandardError = $true
+$psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+$proc = [Diagnostics.Process]::Start($psi)
+$text = $proc.StandardOutput.ReadToEnd()
+$err = $proc.StandardError.ReadToEnd()
+$proc.WaitForExit()
+if ($proc.ExitCode -ne 0 -or -not $text) {
+    throw ("取原始 scripts/build.ps1 失败（git show HEAD:scripts/build.ps1）: " + $err)
+}
+# 中文断言：解出来不对就立刻报错，别把乱码写进补丁产物、再让 MSBuild 报莫名其妙的错。
+if (-not $text.Contains('汉化版构建脚本')) {
+    throw '原始 scripts/build.ps1 解码异常：没读到预期的中文注释'
+}
 
-# git show 的输出必须按 UTF-8 解：否则中文注释被按 ANSI 解成乱码，极端情况下连引号都会被吃掉。
-$prevEnc = [Console]::OutputEncoding
-[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
-try {
-    $text = (& git -C $root show 'HEAD:scripts/build.ps1') -join "`n"
-} finally {
-    [Console]::OutputEncoding = $prevEnc
-}
-if (-not $text -or $text -notmatch 'F5LowSourceZip') {
-    throw '取原始 scripts/build.ps1 失败（git show HEAD:scripts/build.ps1）'
-}
 # 补丁 1：条目名分隔符归一化成 '/' 再比对，正斜杠/反斜杠两种布局都能命中。
 $old1 = '            $e = $zip.GetEntry($entry)'
 $new1 = '            $e = $null; foreach ($fe in $zip.Entries) { if ($fe.FullName.Replace([char]92, [char]47) -eq $entry) { $e = $fe; break } }'
