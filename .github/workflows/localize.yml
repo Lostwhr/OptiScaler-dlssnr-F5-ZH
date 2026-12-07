@@ -2,8 +2,6 @@ name: Build ZH 0.1.41
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: write
