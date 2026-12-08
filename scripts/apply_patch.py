@@ -386,6 +386,13 @@ def expand_targets(src, cfg):
         for p in glob.glob(os.path.join(src, g), recursive=True):
             if os.path.isfile(p):
                 out.add(os.path.relpath(p, src).replace("\\", "/"))
+    # files 是逐条点名的文件，用来把个别头文件纳入而不牵动整个目录。
+    # shaders/dlssnr 下混着 HLSL shader 头（*_Shader.h，字面量是 shader 变量名，
+    # 翻了编不过），所以那里不能用 `**/*.h` 通配 —— 只能一个个点名。
+    # 文件不存在时静默跳过：上游删了/改名了不该让整条流水线失败。
+    for f in cfg.get("files", []):
+        if os.path.isfile(os.path.join(src, f.replace("/", os.sep))):
+            out.add(f)
     for e in cfg.get("exclude", []):
         out.discard(e)
     return sorted(out)
