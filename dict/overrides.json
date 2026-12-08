@@ -174,5 +174,251 @@
     "note": "这里比较的是传感器上报的原始英文标签 r->labelOrig（DGPass / NVML / ADL 给的），不是菜单里的「GPU 频率」复选框；翻掉就再也认不出 GPU 频率读数的来源。菜单复选框在 menu_common.cpp，那边照常译成「GPU 频率」。"
    }
   ]
+ },
+ "OptiScaler/shaders/dlssnr/DlssNr_SkinMask.h": {
+  "used": [
+   {
+    "zh": "已使用",
+    "note": "LookMaskText 返回值，DlssNr_Menu.cpp:6248 状态行「现在没有模型遮罩：%s」"
+   }
+  ],
+  "none yet (flat at the Rest values)": [
+   {
+    "zh": "尚无（保持 Rest 值不变）",
+    "note": "LookMaskText 返回值，同上状态行"
+   }
+  ],
+  "too old (flat at the Rest values)": [
+   {
+    "zh": "过旧（保持 Rest 值不变）",
+    "note": "LookMaskText 返回值，同上"
+   }
+  ],
+  "not read, Mask source is Colour test (flat at the Rest values)": [
+   {
+    "zh": "未读取，遮罩来源为颜色测试（保持 Rest 值不变）",
+    "note": "LookMaskText 返回值，同上"
+   }
+  ],
+  "not used yet": [
+   {
+    "zh": "尚未使用",
+    "note": "LookMaskText 兜底返回值"
+   }
+  ],
+  "the model reader stopped after a fault (see the log); restart the game to try again": [
+   {
+    "zh": "模型读取器在故障后停止了（详见日志）；请重启游戏再试",
+    "note": "ReaderGaveUpText 返回值，DlssNr_Menu.cpp:5826 建议文案"
+   }
+  ],
+  "model": [
+   {
+    "zh": "模型",
+    "note": "WhyText(Why::None) 返回值，状态行括号内容"
+   }
+  ],
+  "colour (chosen)": [
+   {
+    "zh": "颜色（已选定）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "colour (the model reader stopped after a fault (see the log); restart the game to try again)": [
+   {
+    "zh": "颜色（模型读取器在故障后停止了，详见日志；请重启游戏再试）",
+    "note": "WhyText(Why::TapOff, GaveUp)"
+   }
+  ],
+  "colour (restart the game: \\\"Read skin from the model\\\" is on now but was off at start)": [
+   {
+    "zh": "颜色（请重启游戏：「从模型读取皮肤」现在开着，但启动时是关的）",
+    "note": "WhyText(Why::TapOff, NeedsRestart)。内层引号按 C 字面量原样保留转义"
+   }
+  ],
+  "colour (the model mask is off: turn on \\\"Read skin from the model\\\" in the Skin mask card, press Save Settings and restart)": [
+   {
+    "zh": "颜色（模型遮罩是关的：请在「皮肤遮罩」卡片里打开「从模型读取皮肤」，保存设置并重启）",
+    "note": "WhyText(Why::TapOff, BoxOff)"
+   }
+  ],
+  "colour (the model reader is on but has no reading for this model yet; the log says why)": [
+   {
+    "zh": "颜色（模型读取器已开启，但还没有这个模型的读数；日志里有原因）",
+    "note": "WhyText(Why::NoReading)"
+   }
+  ],
+  "colour (the model mask is Direct3D 12 only)": [
+   {
+    "zh": "颜色（模型遮罩仅支持 Direct3D 12）",
+    "note": "WhyText(Why::UnsupportedApi)"
+   }
+  ],
+  "colour (this route does not use the model mask)": [
+   {
+    "zh": "颜色（这条路线不使用模型遮罩）",
+    "note": "WhyText(Why::RouteSkipped)"
+   }
+  ],
+  "none (the skin controls and the preview are off)": [
+   {
+    "zh": "无（皮肤控制与预览都已关闭）",
+    "note": "WhyText(Why::ControlsOff)"
+   }
+  ],
+  "colour (no fresh model map this frame)": [
+   {
+    "zh": "颜色（本帧没有新的模型图）",
+    "note": "WhyText(Why::Stale)"
+   }
+  ],
+  "colour (the model's token grid does not fit the picture)": [
+   {
+    "zh": "颜色（模型的 token 网格与画面不匹配）",
+    "note": "WhyText(Why::WrongGrid)"
+   }
+  ],
+  "colour (the mask pass failed)": [
+   {
+    "zh": "颜色（遮罩通道失败）",
+    "note": "WhyText(Why::PassFailed)"
+   }
+  ],
+  "colour (the model's mask looks wrong for this model)": [
+   {
+    "zh": "颜色（模型遮罩对这个模型看起来不对）",
+    "note": "WhyText(Why::Implausible)"
+   }
+  ],
+  "colour": [
+   {
+    "zh": "颜色",
+    "note": "WhyText 兜底返回值"
+   }
+  ]
+ },
+ "OptiScaler/shaders/dlssnr/DlssNr_RegionLook.h": {
+  "on (the model runs in its mode B; the Skin structure control does not apply on the pass(es) that follow)": [
+   {
+    "zh": "开（模型运行在模式 B；「皮肤结构」控制在后续通道上不生效）",
+    "note": "WhyText 返回值，DlssNr_Menu.cpp:6263 状态行"
+   }
+  ],
+  "off": [
+   {
+    "zh": "关",
+    "note": "WhyText 返回值（两处）"
+   }
+  ],
+  "off (Direct3D 12 only)": [
+   {
+    "zh": "关（仅支持 Direct3D 12）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (the model reader stopped after a fault (see the log); restart the game to try again)": [
+   {
+    "zh": "关（模型读取器在故障后停止了，详见日志；请重启游戏再试）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (restart the game: \\\"Read skin from the model\\\" is on now but was off at start)": [
+   {
+    "zh": "关（请重启游戏：「从模型读取皮肤」现在开着，但启动时是关的）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (turn on \\\"Read skin from the model\\\" in the Skin mask card, press Save Settings and restart)": [
+   {
+    "zh": "关（请在「皮肤遮罩」卡片里打开「从模型读取皮肤」，保存设置并重启）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (nvngx.dll_dlssnr.dll is too old: copy the one from the same release)": [
+   {
+    "zh": "关（nvngx.dll_dlssnr.dll 版本过旧：请从同一发布版复制一份）",
+    "note": "WhyText 返回值。DLL 名保持英文"
+   }
+  ],
+  "off (not wired for the driver's own NGX path)": [
+   {
+    "zh": "关（未接入驱动自带的 NGX 路径）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (the vendor-neutral port takes no control mask)": [
+   {
+    "zh": "关（厂商中立的移植版不接受控制遮罩）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (more than 4 passes with different tone / structure: pick one pass in Apply on)": [
+   {
+    "zh": "关（超过 4 个通道且色调/结构不同：请在「应用开启」里选一个通道）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (the game supplies its own control mask, which is never replaced)": [
+   {
+    "zh": "关（游戏自带控制遮罩，不会被替换）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (the control texture could not be made)": [
+   {
+    "zh": "关（控制纹理无法创建）",
+    "note": "WhyText 返回值"
+   }
+  ],
+  "off (the engine set (NVFP4, INT8 or FP8) runs pass 1 or the chosen pass: no skin readout, no control mask)": [
+   {
+    "zh": "关（引擎组（NVFP4、INT8 或 FP8）只运行通道 1 或选定的通道：没有皮肤读数，也没有控制遮罩）",
+    "note": "WhyText 返回值"
+   }
+  ]
+ },
+ "OptiScaler/shaders/dlssnr/DlssNr_SkinScatter.h": {
+  "off": [
+   {
+    "zh": "关",
+    "note": "WhyText 返回值（两处）"
+   }
+  ],
+  "running on the model's skin mask": [
+   {
+    "zh": "正在使用模型的皮肤遮罩",
+    "note": "WhyText(Why::On)"
+   }
+  ],
+  "Direct3D 12 only: not available on this API": [
+   {
+    "zh": "仅支持 Direct3D 12：当前 API 不可用",
+    "note": "WhyText(Why::UnsupportedApi)"
+   }
+  ],
+  "off for now: it needs the model's skin mask, and this frame has none": [
+   {
+    "zh": "暂时关闭：它需要模型的皮肤遮罩，而本帧没有",
+    "note": "WhyText(Why::NoModelMask)"
+   }
+  ],
+  "waiting: no frame has run it yet": [
+   {
+    "zh": "等待中：还没有通道运行过它",
+    "note": "WhyText(Why::NotRun)"
+   }
+  ],
+  "off: the pass could not be built or given a scratch picture": [
+   {
+    "zh": "关：通道无法创建，或拿不到暂存画面",
+    "note": "WhyText(Why::PassFailed)"
+   }
+  ],
+  "preparing the shader": [
+   {
+    "zh": "正在准备着色器",
+    "note": "WhyText(Why::Preparing)"
+   }
+  ]
  }
 }
