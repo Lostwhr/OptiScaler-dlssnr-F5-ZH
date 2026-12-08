@@ -553,6 +553,10 @@ def main():
                 rel = os.path.relpath(p, src).replace("\\", "/")
                 if rel not in cfg.get("exclude", []):
                     files.add(rel)
+    # files：逐条点名的文件（见 apply_patch.expand_targets 的同名逻辑）。
+    for f in cfg.get("files", []):
+        if os.path.isfile(os.path.join(src, f.replace("/", os.sep))):
+            files.add(f)
 
     pending = []
     for rel in sorted(files):
