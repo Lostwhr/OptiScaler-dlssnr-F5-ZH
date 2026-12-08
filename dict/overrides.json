@@ -5,6 +5,30 @@
   "判定标准：字符串是否参与 ini 读写、与配置值比较、作为 ImGui 控件 ID 或 GPU 调试对象名。是则必须保持英文。"
  ],
  "*": {
+  "Native": [
+   {
+    "zh": "Native",
+    "note": "DlssNr_Profiles.h 的 IsNativeKey / native() 用它做 EqualNoCase(key.substr(0,6), \"Native\") 前缀比较，判断 ini 配置文件里的键是否为原生（Native*）预设；翻了就读不出用户已保存的原生预设。它不是界面文案，保持英文。"
+   }
+  ],
+  "default": [
+   {
+    "zh": "default",
+    "note": "NrNet4.cpp 解析内核组 manifest 时用 t[0] == \"default\" 识别默认值记录（同族的还有 \"slot\"）；翻了默认值就读不到。这是外部清单文件的关键字，不是界面文案，保持英文。"
+   }
+  ],
+  "GPU Temperature": [
+   {
+    "zh": "GPU Temperature",
+    "note": "overlay_sensor_parsers.h 用 Contains(label, \"GPU Temperature\") 匹配传感器上报的原始英文标签（r->labelOrig，来自 DGPass / NVML / ADL）；翻了就认不出 GPU 温度读数。不是界面文案，保持英文。"
+   }
+  ],
+  "GPU Power": [
+   {
+    "zh": "GPU Power",
+    "note": "同上，overlay_sensor_parsers.h 里匹配传感器原始标签，翻了 GPU 功耗读数就丢。注意 menu_common.cpp 的「GPU 功耗」是另一个字面量（带中文的显示名），不受影响。"
+   }
+  ],
   "yes": [
    {
     "ctx": "status.DllLoaded",
@@ -105,6 +129,49 @@
     "ctx": "\"%.2f s\" : \"off\"",
     "zh": "关",
     "note": "「眼睛适应，转亮/转暗」两个滑块的格式串，值为 0 时显示 off。必须带 ctx：文件里若出现 \"off\" 与配置值比较的写法，那串改了就失效，所以不设无 ctx 的兜底"
+   }
+  ]
+ },
+ "OptiScaler/menu/StatusPageRules.h": {
+  "nd": [
+   {
+    "zh": "",
+    "note": "英文序数后缀 \"Model every 2nd frame\"，中文没有序数词，整段去掉。必须带 ctx 限定在本行：NrFfnV2.cpp 里也有 \"th\" 之类的短串参与内核参数名比较，不能被牵连。"
+   }
+  ],
+  "rd": [
+   {
+    "zh": "",
+    "note": "同上，英文序数后缀，中文里去掉"
+   }
+  ],
+  "th": [
+   {
+    "ctx": "interval == 3",
+    "zh": "",
+    "note": "同上；ctx 用同一行的三元表达式，避免碰到 NrFfnV2.cpp 里的内核参数名比较"
+   }
+  ],
+  " frame": [
+   {
+    "zh": "",
+    "note": "「模型每 2nd frame」的尾巴，前半段已译成「模型每 N」，这里去掉"
+   }
+  ]
+ },
+ "OptiScaler/menu/MenuPages.h": {
+  "upscaler": [
+   {
+    "zh": "upscaler",
+    "note": "PageInfo 第一个字段 name 是写进 ini [Menu] MenuPage 的稳定键（Config.cpp 的 MenuPage，PageFromName 做全等比较，认不出就回落 Upscaler），必须保持英文。基线词典里有一条小写 'upscaler' -> '超分器'，会把 kPages 第一行的 name 一起翻掉 —— 那是错的，这里锁住。同一行的第二个字段 label 是大写 'Upscaler'，由词典译成「超分器」，那才是导航栏显示名。"
+   }
+  ]
+ },
+ "OptiScaler/menu/overlay_sensor_parsers.h": {
+  "GPU Clock": [
+   {
+    "zh": "GPU Clock",
+    "note": "这里比较的是传感器上报的原始英文标签 r->labelOrig（DGPass / NVML / ADL 给的），不是菜单里的「GPU 频率」复选框；翻掉就再也认不出 GPU 频率读数的来源。菜单复选框在 menu_common.cpp，那边照常译成「GPU 频率」。"
    }
   ]
  }
