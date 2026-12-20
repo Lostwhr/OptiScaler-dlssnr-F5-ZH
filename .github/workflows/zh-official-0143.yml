@@ -1,0 +1,293 @@
+name: Build ZH 0.1.43 (official)
+
+# 作用：上游已发正式版 tag v0.1.43（48a5c9e），按该源码树出简体中文包并发布 v0.1.43-zh。
+#
+# ★ 本版汉化方式变了（重要）：上游 v0.1.43 自带官方中文 i18n 表
+#   （translations/zh-strings.json -> OptiScaler/menu/i18n_strings.inc，4821 条，
+#   通过菜单 Language=zh 开启）。用户已确认改用官方中文，只补官方漏掉的文案。
+#   所以本版**不跑 apply_patch 字面量替换** —— 把源码英文改成中文会让 ImGui / Tr()
+#   的查表 key 失效，反而破坏官方 i18n。
+#
+#   实际改动只有三处（存在 zh-i18n/ 资产目录，sync 的 KEEP 会保护它）：
+#     1) zh-i18n/OptiScaler/menu/i18n_strings.inc —— 补 11 条漏译后重新生成的表；
+#     2) zh-i18n/translations/zh-strings.json     —— 上面那张表的生成源；
+#     3) zh-i18n/patches/config-language.patch    —— 默认 Language auto -> zh。
+#   CI 里 sync 上游后把 1)/2) 覆盖到对应路径、应用 3) 的 patch，再编译。
+#
+# ★ 为什么默认改 zh：官方表默认关闭（Language=auto 是英文）。不改的话用户装上
+#   还是英文界面，得手动进菜单切。改 Config.h 的默认值 + Config.cpp 的写回默认值，
+#   老用户 ini 里已有的 Language= 值仍然生效，不会被覆盖。
+#
+# ★ 字体不用我们管：v0.1.43 官方用系统微软雅黑，缺失时回退到内嵌 Zh-Regular.ttf。
+#   overlay 里的 wqy-microhei.ttc 与 ChineseGlyphRanges.h 是老版本遗留，
+#   build.ps1 仍会检查 wqy 存在（overlay 里有，能过），覆盖 ChineseGlyphRanges.h 无害。
+#
+# 构建路线仍是「恢复原始 build.ps1 + 显式传 -F5LowSourceZip」（已验证）：
+#   - 输出目录 x64\Release\a 与 F5Low 五件套的 zip 布局在 v0.1.43 都没变；
+#   - localize.yml 的 push 触发已停用，否则它会用旧基线覆盖同一个 Release tag。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zh-official-0143.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPO: https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass.git
+  UPSTREAM_REF: v0.1.43
+  UPSTREAM_SHA: 48a5c9efa584006b4d81ccc428744d5006cc1fc1
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync upstream v0.1.43 (official tag) with submodules
+        shell: bash
+        env:
+          SYNC_SUBMODULES: '1'
+        run: bash scripts/sync_upstream.sh "$UPSTREAM_REPO" "$UPSTREAM_REF" "$UPSTREAM_SHA"
+
+      - name: Check upstream baseline
+        shell: bash
+        run: |
+          set -e
+          GOT=$(grep -m1 '^commit=' .upstream-revision | cut -d= -f2)
+          echo "上游基线 = $GOT"
+          echo "预期     = $UPSTREAM_SHA"
+          if [ "$GOT" != "$UPSTREAM_SHA" ]; then
+            echo "::error::上游基线不是正式版 $UPSTREAM_REF（$UPSTREAM_SHA），实际 $GOT"
+            exit 1
+          fi
+
+      - name: Apply official Chinese i18n (rebuilt table + default Language=zh)
+        shell: bash
+        run: |
+          set -e
+          # 上游 v0.1.43 自带官方中文表，本版用它而不是字面量替换。
+          test -f zh-i18n/OptiScaler/menu/i18n_strings.inc
+          test -f zh-i18n/translations/zh-strings.json
+          test -f zh-i18n/patches/config-language.patch
+          BEFORE=$(wc -l < OptiScaler/menu/i18n_strings.inc)
+          cp zh-i18n/OptiScaler/menu/i18n_strings.inc OptiScaler/menu/i18n_strings.inc
+          cp zh-i18n/translations/zh-strings.json translations/zh-strings.json
+          AFTER=$(wc -l < OptiScaler/menu/i18n_strings.inc)
+          echo "i18n 表: $BEFORE -> $AFTER 行"
+          if [ "$AFTER" -le "$BEFORE" ]; then
+            echo "::error::补漏后的 i18n 表行数没有增加，资产可能没送到"
+            exit 1
+          fi
+          git apply zh-i18n/patches/config-language.patch
+          echo "Language 默认值: $(grep -m1 'CustomOptional<std::string> Language' OptiScaler/Config.h)"
+          grep -q 'Language { "zh" }' OptiScaler/Config.h || { echo "::error::默认语言不是 zh"; exit 1; }
+          # 用上游自带的生成器复核表与生成源一致
+          python tools/make_i18n_table.py
+          git diff --stat -- OptiScaler/menu/i18n_strings.inc translations/zh-strings.json
+
+      - name: Restore pristine build.ps1 from git
+        shell: bash
+        run: |
+          set -e
+          git show HEAD:scripts/build.ps1 > scripts/build.ps1
+          SIZE=$(wc -c < scripts/build.ps1)
+          echo "scripts/build.ps1 = $SIZE 字节"
+          if [ "$SIZE" -lt 10000 ]; then
+            echo "::error::恢复出来的 build.ps1 只有 $SIZE 字节，不是原始脚本"
+            exit 1
+          fi
+          if ! grep -q '汉化版构建脚本' scripts/build.ps1; then
+            echo "::error::scripts/build.ps1 不是预期的原始构建脚本"
+            exit 1
+          fi
+          if grep -q 'StandardOutputEncoding' scripts/build.ps1; then
+            echo "::error::scripts/build.ps1 仍然是 overlay 里的 wrapper"
+            exit 1
+          fi
+
+      - name: Download upstream v0.1.43 release package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/upstream-pkg"
+          set +e
+          gh release download "$UPSTREAM_REF" --repo janblade/OptiScaler-F5-DLSSNR-Multipass \
+            --pattern "*.zip" --dir "$RUNNER_TEMP/upstream-pkg" --clobber
+          echo "gh exit=$?"
+          set -e
+          ls -la "$RUNNER_TEMP/upstream-pkg" || true
+          CNT=$(find "$RUNNER_TEMP/upstream-pkg" -name '*.zip' | wc -l)
+          echo "下到 $CNT 个 zip"
+          if [ "$CNT" -eq 0 ]; then
+            echo "::error::没下到上游 $UPSTREAM_REF 发布包，F5Low 补不进来"
+            exit 1
+          fi
+
+      - name: Extract F5Low with forward-slash entries
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $need = @(
+            'OptiScaler/plugins/f5low.dll',
+            'OptiScaler/libxess_fg.dll',
+            'Licenses/f5low_LICENSE.txt',
+            'Licenses/f5low_README-KIT.txt',
+            'Licenses/f5low_zstd_LICENSE.txt'
+          )
+          # 不按体积挑包：遍历所有 zip，找真正含 f5low.dll 的那个（源码归档更大但没这文件）。
+          $zipPath = $null
+          foreach ($z in (Get-ChildItem "$env:RUNNER_TEMP/upstream-pkg/*.zip")) {
+            $a = [IO.Compression.ZipFile]::OpenRead($z.FullName)
+            try {
+              foreach ($e in $a.Entries) {
+                if ($e.FullName.Replace([char]92, [char]47) -eq 'OptiScaler/plugins/f5low.dll') {
+                  $zipPath = $z.FullName; break
+                }
+              }
+            } finally { $a.Dispose() }
+            if ($zipPath) { Write-Host ("选中上游包: {0}" -f $z.Name); break }
+          }
+          if (-not $zipPath) {
+            Write-Host "::error::所有上游 zip 里都没有 OptiScaler/plugins/f5low.dll"
+            exit 1
+          }
+          $out = Join-Path $env:RUNNER_TEMP 'f5low-slash.zip'
+          if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
+          $found = @()
+          $src = [IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $dst = [IO.Compression.ZipFile]::Open($out, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+              foreach ($e in $src.Entries) {
+                $n = $e.FullName.Replace([char]92, [char]47)
+                if ($need -notcontains $n) { continue }
+                $de = $dst.CreateEntry($n, [IO.Compression.CompressionLevel]::Optimal)
+                $si = $e.Open(); $di = $de.Open()
+                try { $si.CopyTo($di) } finally { $di.Dispose(); $si.Dispose() }
+                $found += $n
+                Write-Host ("  {0} ({1:N0} 字节)" -f $n, $e.Length)
+              }
+            } finally { $dst.Dispose() }
+          } finally { $src.Dispose() }
+          $miss = @($need | Where-Object { $found -notcontains $_ })
+          if ($miss.Count -gt 0) {
+            $miss | ForEach-Object { Write-Host "::error::上游包里缺 $_" }
+            exit 1
+          }
+          Write-Host ("归一化包: {0} ({1:N0} 字节)" -f $out, (Get-Item $out).Length)
+          "F5LOW_ZIP=$out" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build x64 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ok = $true
+          try {
+            & scripts/build.ps1 -SourceDir "$env:GITHUB_WORKSPACE" -OutDir "$env:GITHUB_WORKSPACE/dist/ZH" -AcceptNvidiaLicenses -F5LowSourceZip "$env:F5LOW_ZIP" 2>&1 | Tee-Object -FilePath build.log
+          } catch {
+            $ok = $false
+            ($_.Exception.Message) | Tee-Object -FilePath build.log -Append
+          }
+          if (-not $ok) {
+            Get-Content build.log | Select-String -Pattern 'error' | Select-Object -First 15 | ForEach-Object { Write-Host ("::error::" + $_.Line.Trim()) }
+            gh release view ci-logs --repo "$env:GITHUB_REPOSITORY" 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              gh release create ci-logs --repo "$env:GITHUB_REPOSITORY" --title "CI build logs" --notes "Public build logs for diagnosing failed Windows builds."
+            }
+            Rename-Item build.log "build-$env:GITHUB_RUN_NUMBER.log" -Force
+            gh release upload ci-logs "build-$env:GITHUB_RUN_NUMBER.log" --repo "$env:GITHUB_REPOSITORY" --clobber
+            exit 1
+          }
+
+      - name: Compress 7z
+        if: success()
+        shell: pwsh
+        run: |
+          Push-Location "$env:GITHUB_WORKSPACE/dist/ZH"
+          7z a -t7z -mx=9 "$env:GITHUB_WORKSPACE/dist/OptiScaler-ZH-v0.1.43.7z" "*"
+          Pop-Location
+
+      - name: Publish release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          NOTES=$(cat <<'EOF'
+          基于上游正式版 tag v0.1.43（commit 48a5c9e）源码树的简体中文汉化版。
+
+          ★ 本版起改用上游内置的官方中文界面（4821 条翻译表），不再是字面量硬替换。
+          这样译文质量更高，也能在菜单 Language 里切换中文 / 英文 / 自动。
+          默认已设为中文（zh）；老用户 ini 里已有的 Language 设置仍然生效。
+
+          本版在这套官方中文基础上补了 11 条官方漏掉的文案：低延迟状态行与原因、
+          「低延迟开启/关闭」的统计拼接、以及 HDR 状态行的切换提示。
+
+          上游 v0.1.43 新增的 Direct DLSS SR（直接 DLSS SR）、Residual DLAA 等
+          功能界面，官方中文表已覆盖。
+
+          F5Low 帧生成器的 5 个文件取自上游 v0.1.43 发布包：OptiScaler\plugins\f5low.dll、
+          libxess_fg.dll 与三份许可文件。
+
+          解压后全部文件放到游戏 exe 旁，nvngx_dlssnr.dll 需自备，Insert 开菜单。
+          EOF
+          )
+          gh release delete v0.1.43-zh --repo "${{ github.repository }}" --yes || true
+          gh release create v0.1.43-zh dist/OptiScaler-ZH-v0.1.43.7z --repo "${{ github.repository }}" \
+            --title "v0.1.43 简体中文版" \
+            --notes "$NOTES"
+
+      - name: Upload build summary
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          $f = Join-Path $env:GITHUB_WORKSPACE "summary-$env:GITHUB_RUN_NUMBER.txt"
+          $sb = New-Object Text.StringBuilder
+          [void]$sb.AppendLine("run=$env:GITHUB_RUN_NUMBER")
+          [void]$sb.AppendLine("status=$env:JOB_STATUS")
+          [void]$sb.AppendLine("upstream=$env:UPSTREAM_REF $env:UPSTREAM_SHA")
+          $rels = @(
+            'dist/ZH/OptiScaler/plugins/f5low.dll',
+            'dist/ZH/OptiScaler/libxess_fg.dll',
+            'dist/ZH/Licenses/f5low_LICENSE.txt',
+            'dist/ZH/Licenses/f5low_README-KIT.txt',
+            'dist/ZH/Licenses/f5low_zstd_LICENSE.txt',
+            'dist/ZH/OptiScaler.dll',
+            'dist/ZH/font/wqy-microhei.ttc'
+          )
+          foreach ($rel in $rels) {
+            $p = Join-Path $env:GITHUB_WORKSPACE $rel
+            if (Test-Path -LiteralPath $p) {
+              [void]$sb.AppendLine(("OK   {0}  {1:N0}" -f $rel, (Get-Item $p).Length))
+            } else {
+              [void]$sb.AppendLine("MISS $rel")
+            }
+          }
+          $x = Join-Path $env:GITHUB_WORKSPACE 'dist/ZH/OptiScaler/libxess_fg.dll'
+          if (Test-Path -LiteralPath $x) {
+            [void]$sb.AppendLine("libxess_fg_version=" + (Get-Item $x).VersionInfo.FileVersion)
+          }
+          $z = Get-ChildItem "$env:GITHUB_WORKSPACE/dist/*.7z" -ErrorAction SilentlyContinue
+          if ($z) { [void]$sb.AppendLine(("7z={0} {1:N1}MB" -f $z.Name, ($z.Length / 1MB))) }
+          [IO.File]::WriteAllText($f, $sb.ToString(), (New-Object Text.UTF8Encoding $false))
+          Get-Content $f
+          gh release view ci-logs --repo "$env:GITHUB_REPOSITORY" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create ci-logs --repo "$env:GITHUB_REPOSITORY" --title "CI build logs" --notes "Public build logs for diagnosing failed Windows builds."
+          }
+          gh release upload ci-logs "$f" --repo "$env:GITHUB_REPOSITORY" --clobber
