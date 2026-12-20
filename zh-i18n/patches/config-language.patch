@@ -20,3 +20,15 @@
          ImGuiI18n_SetEnabled(LanguageIsChinese(Instance()->Language.value_or_default()));
          ini.SetValue("Menu", "LogMissingText", GetBoolValue(Instance()->LogMissingText.value_for_config()).c_str());
          ini.SetValue("Menu", "OverlayMenu", GetBoolValue(Instance()->OverlayMenu.value_for_config()).c_str());
+--- a/OptiScaler.ini
++++ b/OptiScaler.ini
+@@ -1059,7 +1059,7 @@
+ ; Menu language. auto and en are English (auto does not follow the Windows language); zh is Simplified Chinese,
+ ; also written zh-cn or zh_cn. The Chinese text itself comes with the translation table. A change applies
+ ; fully after a restart (the fonts and the Compact view load their text at start).
+-; auto, en, zh - Default (auto) is English
+-Language=auto
++; auto, en, zh - Default (zh) is Simplified Chinese (Chinese localization build)
++Language=zh
+ 
+ ; Only with Language=zh: writes menu lines that have no translation to OptiScaler.missing.txt, next to
