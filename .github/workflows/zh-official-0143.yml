@@ -76,8 +76,15 @@ jobs:
           test -f zh-i18n/translations/zh-strings.json
           test -f zh-i18n/patches/config-language.patch
           test -f zh-i18n/tools/make_i18n_table.py
-          # sync 的 KEEP 排除了 tools/，上游的生成器没进工作区 —— 从资产里补一份
+          test -f zh-i18n/upstream-tools/theme_preview/theme_preview.vcxproj
+          # sync 的 KEEP 排除了 tools/：上游的生成器没进工作区，而且 OptiScaler.sln
+          # 引用 tools/theme_preview/theme_preview.vcxproj —— 缺了 MSBuild 直接 MSB3202。
+          # 两者都从资产里补回来（theme_preview 3 个文件 83 KB）。
+          mkdir -p tools/theme_preview
           cp zh-i18n/tools/make_i18n_table.py tools/make_i18n_table.py
+          cp zh-i18n/upstream-tools/theme_preview/main.cpp tools/theme_preview/main.cpp
+          cp zh-i18n/upstream-tools/theme_preview/i18n_stub.cpp tools/theme_preview/i18n_stub.cpp
+          cp zh-i18n/upstream-tools/theme_preview/theme_preview.vcxproj tools/theme_preview/theme_preview.vcxproj
           BEFORE=$(wc -l < OptiScaler/menu/i18n_strings.inc)
           cp zh-i18n/OptiScaler/menu/i18n_strings.inc OptiScaler/menu/i18n_strings.inc
           cp zh-i18n/translations/zh-strings.json translations/zh-strings.json
