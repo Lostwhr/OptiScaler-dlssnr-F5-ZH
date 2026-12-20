@@ -12,7 +12,7 @@ name: Build ZH 0.1.43 (official)
 #     1) zh-i18n/OptiScaler/menu/i18n_strings.inc —— 补 11 条漏译后重新生成的表；
 #     2) zh-i18n/translations/zh-strings.json     —— 上面那张表的生成源；
 #     3) zh-i18n/patches/config-language.patch    —— 默认 Language auto -> zh。
-#   CI 里 sync 上游后把 1)/2) 覆盖到对应路径、应用 3) 的 patch，再编译。
+#   CI 里 sync 上游后把 1)/2) 覆盖到对应路径、应用 3) 的 patch（含 ini 模板默认 zh），再编译。
 #
 # ★ 为什么默认改 zh：官方表默认关闭（Language=auto 是英文）。不改的话用户装上
 #   还是英文界面，得手动进菜单切。改 Config.h 的默认值 + Config.cpp 的写回默认值，
