@@ -75,6 +75,9 @@ jobs:
           test -f zh-i18n/OptiScaler/menu/i18n_strings.inc
           test -f zh-i18n/translations/zh-strings.json
           test -f zh-i18n/patches/config-language.patch
+          test -f zh-i18n/tools/make_i18n_table.py
+          # sync 的 KEEP 排除了 tools/，上游的生成器没进工作区 —— 从资产里补一份
+          cp zh-i18n/tools/make_i18n_table.py tools/make_i18n_table.py
           BEFORE=$(wc -l < OptiScaler/menu/i18n_strings.inc)
           cp zh-i18n/OptiScaler/menu/i18n_strings.inc OptiScaler/menu/i18n_strings.inc
           cp zh-i18n/translations/zh-strings.json translations/zh-strings.json
