@@ -95,8 +95,9 @@ KEEP=(
   ":(exclude).gitignore"
   ":(exclude).gitattributes"
   ":(exclude).upstream-files"
+  ":(exclude)zh-i18n"
 )
-ASSETS=(dict overlay scripts tools .github README.md MAINTAINING.md .gitattributes .gitignore .upstream-revision)
+ASSETS=(dict overlay scripts tools zh-i18n .github README.md MAINTAINING.md .gitattributes .gitignore .upstream-revision)
 
 PREV_SHA=""
 if [ -f .upstream-revision ]; then
@@ -170,7 +171,7 @@ OURS_EXACT = {
     "README.md", "MAINTAINING.md", ".gitattributes", ".gitignore",
     ".upstream-revision", ".github/workflows/localize.yml",
 }
-OURS_DIRS = ("dict/", "overlay/", "scripts/", "tools/")
+OURS_DIRS = ("dict/", "overlay/", "scripts/", "tools/", "zh-i18n/")
 
 def is_ours(p):
     if p in OURS_EXACT:
