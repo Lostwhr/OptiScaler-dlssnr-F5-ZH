@@ -171,8 +171,15 @@ if ($F5LowSourceZip) {
 # 6. 自检：汉化版的两个标志物必须在产物里，否则说明补丁没生效就打包了
 $dll = Join-Path $OutDir "OptiScaler.dll"
 if (-not (Test-Path $dll)) { throw "产物缺 OptiScaler.dll" }
+# v0.1.43 起上游自带官方中文 i18n 表（用系统微软雅黑 / 内嵌 Zh-Regular.ttf），
+# 不再需要 wqy 字体。两种汉化方案都接受：有 wqy 是老方案，有官方 i18n 表是新方案。
 $font = Join-Path $OutDir "font\wqy-microhei.ttc"
-if (-not (Test-Path $font)) { throw "产物缺 font\wqy-microhei.ttc —— 中文字体会渲染不出来" }
+$i18n = Join-Path $SourceDir "OptiScaler\menu\i18n_strings.inc"
+if (-not (Test-Path $font) -and -not (Test-Path $i18n)) {
+    throw "产物既没有 font\wqy-microhei.ttc，源码也没有官方 i18n 表 —— 中文字体会渲染不出来"
+}
+if (Test-Path $font) { Write-Host "  字体方案: wqy-microhei (字面量替换汉化)" }
+else { Write-Host "  字体方案: 官方 i18n (系统雅黑 + 内嵌 Zh-Regular)" }
 
 # 上游 $sourceFiles 里每个都必须在（少一个就是静默缺件）
 foreach ($f in @('OptiScaler.ini', 'INSTALL-DLSSNR.md', 'TROUBLESHOOTING.md', 'LICENSE')) {
