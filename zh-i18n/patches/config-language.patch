@@ -1,0 +1,22 @@
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -1188,7 +1188,7 @@
+     CustomOptional<bool> ThemeFullMenu { false };        // the full menu takes the Compact view theme's colours too
+     CustomOptional<std::string, NoDefault> MenuPage; // Last page open in the main window, see menu/MenuPages.h
+     // Menu language: auto and en are English, zh is Simplified Chinese (menu/i18n.cpp)
+-    CustomOptional<std::string> Language { "auto" };
++    CustomOptional<std::string> Language { "zh" };
+     // Write untranslated menu lines to OptiScaler.missing.txt (menu/i18n.cpp)
+     CustomOptional<bool> LogMissingText { false };
+     // One toast per session pointing to the Optical F5Low page, see DlssNr::UpdateF5LowHint
+--- a/OptiScaler/Config.cpp
++++ b/OptiScaler/Config.cpp
+@@ -2942,7 +2942,7 @@
+         ini.SetValue("Menu", "CompactTheme", Instance()->CompactTheme.value_for_config_or("auto").c_str());
+         ini.SetValue("Menu", "ThemeFullMenu", GetBoolValue(Instance()->ThemeFullMenu.value_for_config()).c_str());
+         ini.SetValue("Menu", "MenuPage", Instance()->MenuPage.value_for_config_or("auto").c_str());
+-        ini.SetValue("Menu", "Language", Instance()->Language.value_for_config_or("auto").c_str());
++        ini.SetValue("Menu", "Language", Instance()->Language.value_for_config_or("zh").c_str());
+         ImGuiI18n_SetEnabled(LanguageIsChinese(Instance()->Language.value_or_default()));
+         ini.SetValue("Menu", "LogMissingText", GetBoolValue(Instance()->LogMissingText.value_for_config()).c_str());
+         ini.SetValue("Menu", "OverlayMenu", GetBoolValue(Instance()->OverlayMenu.value_for_config()).c_str());
